@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DUMP VIEWER</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600&display=swap');
+
+    :root {
+      --bg: #0a0a0c;
+      --surface: #111116;
+      --border: #1e1e26;
+      --border-bright: #2e2e3a;
+      --accent: #7c6dfa;
+      --accent-dim: #3d3570;
+      --text: #c8c8d4;
+      --text-muted: #555566;
+      --text-bright: #e8e8f0;
+      --success: #3ecf8e;
+      --error: #f05c6e;
+      --mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      background: rgba(10,10,12,0.92);
+      backdrop-filter: blur(8px);
+      z-index: 10;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-bright);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .logo-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 8px var(--accent); }
+      50% { opacity: 0.4; box-shadow: 0 0 2px var(--accent); }
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    #dump-count { color: var(--accent); font-weight: 600; }
+
+    .btn-refresh {
+      background: none;
+      border: 1px solid var(--border-bright);
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 5px 12px;
+      cursor: pointer;
+      letter-spacing: 0.08em;
+      transition: all 0.15s;
+    }
+    .btn-refresh:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ── Main ── */
+    main {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 32px 24px;
+    }
+
+    /* ── Status bar ── */
+    #status-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 24px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+      min-height: 38px;
+    }
+
+    #status-bar.ok { border-color: var(--success); color: var(--success); }
+    #status-bar.err { border-color: var(--error); color: var(--error); }
+
+    /* ── Dump list ── */
+    #dump-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ── Dump card ── */
+    .dump-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s;
+    }
+
+    .dump-card:hover { border-color: var(--border-bright); }
+
+    .dump-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      cursor: pointer;
+      user-select: none;
+      gap: 12px;
+    }
+
+    .dump-header:hover { background: rgba(124,109,250,0.04); }
+
+    .dump-header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .dump-index {
+      color: var(--text-muted);
+      font-size: 11px;
+      min-width: 28px;
+      flex-shrink: 0;
+    }
+
+    .dump-id {
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .dump-ts {
+      color: var(--text-muted);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .dump-preview {
+      color: var(--text-muted);
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .dump-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .dump-size {
+      color: var(--text-muted);
+      font-size: 10px;
+    }
+
+    .chevron {
+      color: var(--text-muted);
+      font-size: 10px;
+      transition: transform 0.15s;
+    }
+
+    .dump-card.open .chevron { transform: rotate(90deg); }
+
+    .dump-body {
+      display: none;
+      border-top: 1px solid var(--border);
+      padding: 14px;
+    }
+
+    .dump-card.open .dump-body { display: block; }
+
+    .dump-content {
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--text-bright);
+      font-size: 12px;
+      line-height: 1.7;
+      max-height: 480px;
+      overflow-y: auto;
+    }
+
+    .dump-content::-webkit-scrollbar { width: 4px; }
+    .dump-content::-webkit-scrollbar-track { background: var(--bg); }
+    .dump-content::-webkit-scrollbar-thumb { background: var(--border-bright); }
+
+    .dump-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .btn-action {
+      background: none;
+      border: 1px solid var(--border-bright);
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 4px 10px;
+      cursor: pointer;
+      letter-spacing: 0.06em;
+      transition: all 0.15s;
+    }
+
+    .btn-action:hover { border-color: var(--text-muted); color: var(--text); }
+    .btn-action.danger:hover { border-color: var(--error); color: var(--error); }
+
+    /* ── Empty / loading ── */
+    .empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+    }
+
+    .empty span {
+      display: block;
+      font-size: 10px;
+      margin-top: 8px;
+      color: #333344;
+    }
+
+    /* ── Load more ── */
+    #load-more {
+      display: none;
+      width: 100%;
+      margin-top: 16px;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 10px;
+      cursor: pointer;
+      letter-spacing: 0.08em;
+      transition: all 0.15s;
+    }
+    #load-more:hover { border-color: var(--accent); color: var(--accent); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    DUMP VIEWER
+  </div>
+  <div class="header-meta">
+    <span><span id="dump-count">—</span> dumps</span>
+    <button class="btn-refresh" onclick="loadDumps(true)">↻ REFRESH</button>
+  </div>
+</header>
+
+<main>
+  <div id="status-bar">LOADING...</div>
+  <div id="dump-list"></div>
+  <button id="load-more" onclick="loadMore()">LOAD MORE</button>
+</main>
+
+<script>
+  const API_KEY = ""; // leave blank - only needed for POST/DELETE from C#
+
+  let offset = 0;
+  const LIMIT = 25;
+  let totalDumps = 0;
+
+  function formatDate(iso) {
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit' })
+      + ' ' + d.toLocaleTimeString('en-US', { hour12: false });
+  }
+
+  function formatBytes(n) {
+    if (n < 1024) return n + ' B';
+    return (n / 1024).toFixed(1) + ' KB';
+  }
+
+  function preview(content) {
+    return content.replace(/\s+/g, ' ').trim().slice(0, 80);
+  }
+
+  function setStatus(msg, type = '') {
+    const el = document.getElementById('status-bar');
+    el.textContent = msg;
+    el.className = type;
+  }
+
+  function renderCard(dump, index) {
+    const card = document.createElement('div');
+    card.className = 'dump-card';
+    card.dataset.id = dump.id;
+
+    card.innerHTML = `
+      <div class="dump-header" onclick="toggleCard(this)">
+        <div class="dump-header-left">
+          <span class="dump-index">#${index + 1}</span>
+          <span class="dump-id">${dump.id}</span>
+          <span class="dump-ts">${formatDate(dump.timestamp)}</span>
+          <span class="dump-preview">${preview(dump.content)}</span>
+        </div>
+        <div class="dump-header-right">
+          <span class="dump-size">${formatBytes(dump.content.length)}</span>
+          <span class="chevron">▶</span>
+        </div>
+      </div>
+      <div class="dump-body">
+        <pre class="dump-content">${escHtml(dump.content)}</pre>
+        <div class="dump-actions">
+          <button class="btn-action" onclick="copyDump('${dump.id}')">COPY</button>
+          <button class="btn-action danger" onclick="deleteDump('${dump.id}')">DELETE</button>
+        </div>
+      </div>
+    `;
+
+    return card;
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function toggleCard(header) {
+    header.closest('.dump-card').classList.toggle('open');
+  }
+
+  async function copyDump(id) {
+    const card = document.querySelector(`.dump-card[data-id="${id}"]`);
+    const content = card.querySelector('.dump-content').textContent;
+    await navigator.clipboard.writeText(content);
+  }
+
+  async function deleteDump(id) {
+    if (!confirm('Delete this dump?')) return;
+    const apiKey = prompt('API key:');
+    if (!apiKey) return;
+
+    const r = await fetch('/api/delete?id=' + id, {
+      method: 'DELETE',
+      headers: { 'x-api-key': apiKey }
+    });
+
+    if (r.ok) {
+      document.querySelector(`.dump-card[data-id="${id}"]`).remove();
+      totalDumps--;
+      document.getElementById('dump-count').textContent = totalDumps;
+    } else {
+      alert('Delete failed');
+    }
+  }
+
+  async function loadDumps(reset = false) {
+    if (reset) {
+      offset = 0;
+      document.getElementById('dump-list').innerHTML = '';
+    }
+
+    setStatus('FETCHING...');
+
+    try {
+      const r = await fetch(`/api/dumps?limit=${LIMIT}&offset=${offset}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const data = await r.json();
+
+      totalDumps = data.total;
+      document.getElementById('dump-count').textContent = data.total;
+
+      const list = document.getElementById('dump-list');
+
+      if (data.dumps.length === 0 && offset === 0) {
+        list.innerHTML = '<div class="empty">NO DUMPS YET<span>POST plain text to /api/dump with x-api-key header</span></div>';
+        setStatus('READY — 0 dumps', '');
+        return;
+      }
+
+      data.dumps.forEach((dump, i) => {
+        list.appendChild(renderCard(dump, offset + i));
+      });
+
+      offset += data.dumps.length;
+
+      const loadMoreBtn = document.getElementById('load-more');
+      loadMoreBtn.style.display = offset < totalDumps ? 'block' : 'none';
+
+      setStatus(`READY — ${data.total} dumps`, 'ok');
+    } catch (e) {
+      setStatus('ERROR: ' + e.message, 'err');
+    }
+  }
+
+  function loadMore() { loadDumps(false); }
+
+  loadDumps(true);
+
+  // Auto-refresh every 10s
+  setInterval(() => loadDumps(true), 10000);
+</script>
+
+</body>
+</html>
